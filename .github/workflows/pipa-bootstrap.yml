@@ -1,0 +1,49 @@
+name: pipa-bootstrap
+
+# One-shot helper for this fork: point macos-build.yml at the public uefi-pipa
+# release repo (DevEslam1/UniXNU-pipa-macos27, tag uefi-pipa-v1) and start the
+# macOS 27.3 build. Safe to delete after the first run.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Patch macos-build.yml to download the UEFI release from the public repo
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('.github/workflows/macos-build.yml')
+          s = p.read_text()
+          old = '-R "' + chr(36) + chr(123) + chr(123) + ' github.repository }}"'
+          new = '-R "DevEslam1/UniXNU-pipa-macos27"'
+          if old in s:
+              p.write_text(s.replace(old, new))
+              print('patched')
+          elif new in s:
+              print('already patched')
+          else:
+              raise SystemExit('expected line not found')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/workflows/macos-build.yml
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "ci(macos-build): fetch uefi-pipa release from public DevEslam1 repo"
+            git push origin HEAD:main
+          fi
+      - name: Start the macOS 27.3 build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run macos-build.yml --ref main -f os_profile=macos-27.3
