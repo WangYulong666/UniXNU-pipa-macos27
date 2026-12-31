@@ -14,9 +14,14 @@ on:
           - ipados-27.0.1
           - macos-27.3
       uefi_release_tag:
-        description: "Private GitHub Release tag providing SILICIUM_UEFI.fd and pipa.dtb"
+        description: "GitHub Release tag providing SILICIUM_UEFI.fd and pipa.dtb"
         required: false
         default: "uefi-pipa-v1"
+        type: string
+      uefi_source_repo:
+        description: "Repository that holds the release above (public; keep the default unless you mirrored the assets into your own fork's release)"
+        required: false
+        default: "DevEslam1/UniXNU-pipa-macos27"
         type: string
       enable_swpac_tier1:
         description: "Run Tier 1 static ARM64e PAC/LRCPC/PSTATE rewriter on arm64e builds"
@@ -125,6 +130,7 @@ jobs:
       IS_ARM64E: ${{ matrix.arm64e }}
       ENABLE_SWPAC_TIER1: ${{ inputs.enable_swpac_tier1 }}
       UEFI_RELEASE_TAG: ${{ inputs.uefi_release_tag }}
+      UEFI_SOURCE_REPO: ${{ inputs.uefi_source_repo }}
       BUILD_USERDATA: ${{ inputs.build_userdata }}
       EXTRA_BOOT_ARGS: ${{ inputs.extra_boot_args }}
     steps:
@@ -193,7 +199,7 @@ jobs:
           git clone --depth 1 https://github.com/UniXNU/Ath12kWifi.git unixnu-deps/Ath12kWifi
           git clone --depth 1 https://github.com/xVanTuring/uefi-pipa.git unixnu-deps/uefi-pipa
 
-      - name: Download verified SILICIUM_UEFI.fd and pipa.dtb from private release
+      - name: Download SILICIUM_UEFI.fd and pipa.dtb from the uefi-pipa release
         id: uefi_assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -202,8 +208,10 @@ jobs:
           UEFI_DIR="$PWD/unixnu-deps/uefi-pipa"
           ASSET_DIR="$RUNNER_TEMP/uefi-assets"
           mkdir -p "$ASSET_DIR" "$UEFI_DIR/Build/pipaPkg/DEBUG_CLANGPDB/FV" "$UEFI_DIR/Resources/DTBs"
+          # A fork has no release of its own: fall back to the public repository that
+          # publishes uefi-pipa-v1 (SILICIUM_UEFI.fd + pipa.dtb).
           gh release download "$UEFI_RELEASE_TAG" \
-            -R "${{ github.repository }}" \
+            -R "$UEFI_SOURCE_REPO" \
             -p "SILICIUM_UEFI.fd" \
             -p "pipa.dtb" \
             -D "$ASSET_DIR" \
